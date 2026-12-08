@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>绿豆小账本 · UI 预览 v1.0.2</title>
+  <style>
+    :root {
+      --shark-green: #8FD9B0;
+      --on-green: #1C3D2F;
+      --shark-green-dark: #2F8F68;
+      --soft-bg: #F2F8F4;
+      --card: #FFFFFF;
+      --ink: #191919;
+      --mute: #808080;
+      --line: #E5E5E5;
+      --fill: #F7F7F7;
+      --expense: #E24B4B;
+      --income: #2F8F68;
+      --day-bar: #E8F2EB;
+    }
+  </style>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      background: linear-gradient(160deg, #d4e8dc 0%, #c8d8d0 50%, #b8ccc4 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+    }
+    .page-header { text-align: center; margin-bottom: 28px; }
+    .page-header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+    .page-header p { color: var(--mute); font-size: 13px; margin-top: 6px; }
+    .skin-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+      margin-bottom: 24px; align-items: center;
+    }
+    .skin-bar span { font-size: 12px; color: var(--mute); margin-right: 4px; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: transform .15s, border-color .15s;
+    }
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.on { border-color: var(--ink); }
+    .grid {
+      display: flex; flex-wrap: wrap; gap: 28px; justify-content: center;
+    }
+    .device-wrap { display: flex; flex-direction: column; align-items: center; }
+    .device-label { margin-top: 12px; font-size: 13px; font-weight: 600; color: #2a3d32; }
+
+    /* Phone shell */
+    .phone {
+      width: 300px; height: 640px;
+      background: var(--soft-bg);
+      border-radius: 40px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.4);
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      border: 11px solid #1a1a1a;
+      position: relative;
+    }
+    .status-bar {
+      height: 44px; padding: 12px 22px 0;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 600;
+      background: var(--shark-green); color: var(--on-green);
+      flex-shrink: 0;
+    }
+    .status-bar.light { background: var(--card); color: var(--ink); }
+    .screen { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+    .scroll { flex: 1; overflow-y: auto; min-height: 0; }
+
+    /* Shark header (home) */
+    .shark-header {
+      background: var(--shark-green);
+      padding: 4px 16px 16px;
+      color: var(--on-green);
+      flex-shrink: 0;
+    }
+    .shark-header .app-title {
+      text-align: center; font-size: 16px; font-weight: 500; margin-bottom: 12px;
+    }
+    .month-row {
+      display: flex; align-items: center; gap: 4px;
+    }
+    .month-row .month { flex: 1.1; display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 500; }
+    .month-row .amounts { flex: 1.2; display: flex; justify-content: space-evenly; }
+    .amount-col { text-align: center; }
+    .amount-col small { display: block; font-size: 12px; opacity: .75; }
+    .amount-col b { font-size: 17px; font-weight: 600; }
+
+    /* Page banner */
+    .page-banner {
+      height: 48px; background: var(--shark-green);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 500; color: var(--on-green);
+      flex-shrink: 0;
+    }
+
+    /* Shortcut bar */
+    .shortcuts {
+      margin: 10px 12px 8px; background: var(--card);
+      border-radius: 8px; display: flex; justify-content: space-evenly;
+      padding: 10px 0;
+    }
+    .shortcut { text-align: center; font-size: 11px; }
+    .shortcut .ico { font-size: 18px; margin-bottom: 4px; }
+
+    /* Budget strip */
+    .budget-strip { padding: 4px 16px 10px; font-size: 12px; }
+    .budget-strip .row { display: flex; justify-content: space-between; color: var(--mute); margin-bottom: 6px; }
+    .budget-strip .bar { height: 4px; background: var(--fill); border-radius: 2px; overflow: hidden; }
+    .budget-strip .bar i { display: block; height: 100%; background: var(--shark-green); border-radius: 2px; width: 62%; }
+
+    /* Day header & records */
+    .day-header {
+      background: var(--day-bar); padding: 6px 12px;
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: var(--mute);
+    }
+    .record {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; background: var(--card);
+      border-bottom: .5px solid var(--line);
+    }
+    .record .icon {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #E7F7EE; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .record .info { flex: 1; min-width: 0; }
+    .record .title { font-size: 15px; }
+    .record .sub { font-size: 12px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .record .amt { font-size: 15px; flex-shrink: 0; }
+
+    /* Bottom nav */
+    .bottom-nav-wrap { position: relative; flex-shrink: 0; }
+    .bottom-nav {
+      height: 56px; background: var(--card);
+      border-top: .5px solid var(--line);
+      display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
+      align-items: center; text-align: center;
+      font-size: 10px; color: var(--mute);
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    .bottom-nav .on { color: var(--shark-green-dark); font-weight: 600; }
+    .bottom-nav .ico { font-size: 20px; display: block; margin-bottom: 2px; }
+    .fab-col { position: relative; }
+    .fab {
+      position: absolute; left: 50%; top: -20px; transform: translateX(-50%);
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--shark-green); color: var(--on-green);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 300; line-height: 1;
+      box-shadow: 0 4px 12px rgba(47,143,104,.35);
+    }
+    .fab-label { margin-top: 36px; font-size: 10px; color: var(--mute); }
+
+    /* Add record */
+    .add-tabs {
+      background: var(--shark-green); padding: 10px 8px;
+      display: flex; align-items: center;
+    }
+    .add-tabs .spacer { flex: 1; }
+    .add-tabs .tabs { display: flex; gap: 20px; }
+    .add-tabs .tab { font-size: 17px; color: var(--on-green); opacity: .7; cursor: pointer; }
+    .add-tabs .tab.on { font-weight: 600; opacity: 1; border-bottom: 3px solid var(--on-green); padding-bottom: 4px; }
+    .add-tabs .cancel { color: var(--on-green); font-size: 15px; padding: 6px 8px; }
+
+    .cat-grid {
+      flex: 1; background: var(--soft-bg);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 14px 8px; padding: 16px 12px; align-content: start;
+      overflow-y: auto; min-height: 0;
+    }
+    .cat-cell { text-align: center; font-size: 14px; }
+    .cat-cell .dot {
+      width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 6px;
+      background: #E7F7EE; display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .cat-cell.on .dot { background: var(--shark-green); }
+
+    .sheet {
+      background: var(--card); border-radius: 16px 16px 0 0;
+      padding: 4px 0 12px; flex-shrink: 0;
+    }
+    .sheet .handle {
+      width: 36px; height: 4px; background: var(--line);
+      border-radius: 2px; margin: 8px auto 6px;
+    }
+    .sheet .date-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 16px; font-size: 15px; font-weight: 500;
+    }
+    .amount-field {
+      margin: 0 16px; background: var(--fill); border-radius: 8px;
+      padding: 12px 14px; text-align: right; font-size: 28px; font-weight: 500;
+    }
+    .amount-field span { font-size: 22px; }
+    .chips { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; }
+    .chip {
+      padding: 8px 12px; border-radius: 10px; font-size: 13px;
+      border: 1px solid var(--line); background: var(--card); white-space: nowrap;
+    }
+    .chip.on { background: var(--shark-green); color: var(--on-green); border-color: var(--shark-green); font-weight: 600; }
+    .field {
+      margin: 4px 16px; background: var(--fill); border-radius: 8px;
+      padding: 12px 14px; font-size: 15px; color: var(--mute);
+    }
+    .actions { display: flex; gap: 8px; padding: 6px 16px; }
+    .action-btn {
+      padding: 6px 10px; border-radius: 14px; background: var(--fill);
+      font-size: 12px; display: flex; align-items: center; gap: 4px;
+    }
+    .btn-primary {
+      margin: 8px 16px 0; background: var(--shark-green); color: var(--on-green);
+      text-align: center; padding: 14px; border-radius: 24px;
+      font-size: 16px; font-weight: 600;
+    }
+
+    /* Calendar */
+    .cal-nav {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 8px; background: var(--card); font-weight: 600; font-size: 16px;
+    }
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 12px; color: var(--mute);
+      padding: 8px 4px; background: var(--card);
+    }
+    .cal-days {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+      padding: 0 4px 12px; background: var(--card);
+    }
+    .cal-day {
+      aspect-ratio: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-size: 14px;
+      border-radius: 50%; position: relative;
+    }
+    .cal-day.has::after {
+      content: ''; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--expense); position: absolute; bottom: 4px;
+    }
+    .cal-day.sel { background: var(--shark-green); color: var(--on-green); font-weight: 600; }
+
+    /* Stats */
+    .seg {
+      display: flex; background: var(--fill); border-radius: 9px; padding: 2px; margin-bottom: 10px;
+    }
+    .seg span {
+      flex: 1; text-align: center; font-size: 13px; padding: 7px 0; border-radius: 7px; cursor: pointer;
+    }
+    .seg span.on { background: var(--card); font-weight: 600; }
+    .card {
+      background: var(--card); border-radius: 10px; padding: 16px; margin-bottom: 12px;
+    }
+    .stat-row { display: flex; justify-content: space-evenly; text-align: center; margin: 12px 0; }
+    .stat-row small { display: block; color: var(--mute); font-size: 13px; }
+    .stat-row b { font-size: 22px; font-weight: 600; }
+    .bars { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin-top: 16px; }
+    .bars i { flex: 1; background: var(--expense); border-radius: 3px 3px 0 0; display: block; opacity: .85; }
+    .section-head {
+      font-size: 13px; color: var(--mute); font-weight: 500;
+      margin: 14px 4px 6px; letter-spacing: .2px; text-transform: uppercase;
+    }
+    .rank { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: .5px solid var(--line); font-size: 13px; }
+    .rank:first-child { border-top: 0; }
+    .rank .bar { flex: 1; height: 4px; background: var(--fill); border-radius: 2px; }
+    .rank .bar i { display: block; height: 100%; background: var(--shark-green); border-radius: 2px; }
+
+    /* Mine */
+    .profile-card {
+      margin: 12px 16px; background: var(--card); border-radius: 10px;
+      padding: 16px; display: flex; align-items: center; gap: 14px;
+    }
+    .avatar {
+      width: 64px; height: 64px; border-radius: 50%; object-fit: cover;
+      background: var(--fill); flex-shrink: 0;
+    }
+    .profile-card .name { font-size: 17px; font-weight: 600; }
+    .profile-card .days { text-align: right; margin-left: auto; }
+    .profile-card .days b { font-size: 22px; font-weight: 600; display: block; }
+    .profile-card .days small { font-size: 12px; color: var(--mute); }
+    .list-card { margin: 0 16px 12px; background: var(--card); border-radius: 10px; overflow: hidden; }
+    .list-row {
+      display: flex; align-items: center; padding: 14px 16px;
+      font-size: 15px; border-bottom: .5px solid var(--line);
+    }
+    .list-row:last-child { border-bottom: 0; }
+    .list-row .ico { color: var(--shark-green-dark); margin-right: 12px; font-size: 18px; }
+    .list-row .grow { flex: 1; font-weight: 500; }
+    .list-row .trail { color: var(--mute); font-size: 13px; }
+    .list-row .arrow { color: var(--mute); margin-left: 4px; }
+    .switch-row .switch {
+      width: 44px; height: 26px; background: var(--shark-green);
+      border-radius: 13px; position: relative;
+    }
+    .switch-row .switch::after {
+      content: ''; width: 22px; height: 22px; background: #fff;
+      border-radius: 50%; position: absolute; top: 2px; right: 2px;
+    }
+    .test-link { color: var(--shark-green-dark); font-size: 12px; margin-right: 10px; }
+    .skin-row { display: flex; gap: 12px; padding: 0 16px 14px 50px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="page-header">
+    <h1>绿豆小账本 · UI 预览</h1>
+    <p>基于当前代码 v1.0.2 · 薄荷绿主题 · 浏览器打开即可对照</p>
+  </div>
+
+  <div class="skin-bar">
+    <span>换肤预览</span>
+    <div class="swatch on" style="background:#8FD9B0" data-skin="mint" title="薄荷"></div>
+    <div class="swatch" style="background:#5EC4B6" data-skin="teal" title="青绿"></div>
+    <div class="swatch" style="background:#7EB8D4" data-skin="ocean" title="海洋"></div>
+    <div class="swatch" style="background:#C5D89A" data-skin="matcha" title="抹茶"></div>
+    <div class="swatch" style="background:#C4B5E0" data-skin="lavender" title="薰衣草"></div>
+    <div class="swatch" style="background:#F5B7B1" data-skin="peach" title="蜜桃"></div>
+    <div class="swatch" style="background:#F5B97A" data-skin="sunset" title="日落"></div>
+    <div class="swatch" style="background:#E8A0B8" data-skin="rose" title="玫瑰"></div>
+  </div>
+
+  <div class="grid">
+    <!-- 1. 明细 -->
+    <div class="device-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="screen">
+          <div class="shark-header">
+            <div class="app-title" style="position:relative">
+              绿豆小账本
+              <span style="position:absolute;right:0;top:0;font-size:16px;cursor:pointer;opacity:0.9" title="隐藏/显示金额">👁️</span>
+            </div>
+            <div class="month-row">
+              <div class="month"><span>‹</span> 2026年9月 <span>›</span></div>
+              <div class="amounts">
+                <div class="amount-col"><small>收入</small><b>8,000</b></div>
+                <div class="amount-col"><small>支出</small><b>1,286</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="shortcuts">
+            <div class="shortcut"><div class="ico">🔍</div>搜索</div>
+            <div class="shortcut"><div class="ico">💰</div>预算</div>
+            <div class="shortcut"><div class="ico">💳</div>账户</div>
+            <div class="shortcut"><div class="ico">📂</div>分类</div>
+          </div>
+          <div class="budget-strip">
+            <div class="row"><span>本月预算</span><span>剩余 2,714.00</span></div>
+            <div class="bar"><i></i></div>
+          </div>
+          <div class="scroll">
+            <div class="day-header"><span>9月1日 星期一</span><span>支出: 86.00</span></div>
+            <div class="record">
+              <div class="icon">☕</div>
+              <div class="info"><div class="title">咖啡</div><div class="sub">编号 A12 · 有照片</div></div>
+              <div class="amt" style="color:var(--expense)">-18.00</div>
+            </div>
+            <div class="record">
+              <div class="icon">🍜</div>
+              <div class="info"><div class="title">餐饮</div><div class="sub">午饭</div></div>
+              <div class="amt" style="color:var(--expense)">-32.00</div>
+            </div>
+            <div class="record">
+              <div class="icon">🚌</div>
+              <div class="info"><div class="title">交通</div><div class="sub">地铁</div></div>
+              <div class="amt" style="color:var(--expense)">-6.00</div>
+            </div>
+            <div class="day-header"><span>8月31日 星期日</span><span>支出: 156.00</span></div>
+            <div class="record">
+              <div class="icon">🛍️</div>
+              <div class="info"><div class="title">购物</div></div>
+              <div class="amt" style="color:var(--expense)">-156.00</div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-nav-wrap">
+          <div class="bottom-nav">
+            <div class="on"><span class="ico">📋</span>明细</div>
+            <div><span class="ico">📅</span>日历</div>
+            <div class="fab-col"><div class="fab">+</div><div class="fab-label">记账</div></div>
+            <div><span class="ico">📊</span>图表</div>
+            <div><span class="ico">👤</span>我的</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-label">明细</div>
+    </div>
+
+    <!-- 2. 记账 -->
+    <div class="device-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="screen">
+          <div class="add-tabs">
+            <div class="spacer"></div>
+            <div class="tabs">
+              <span class="tab on">支出</span>
+              <span class="tab">收入</span>
+              <span class="tab">转账</span>
+            </div>
+            <div class="spacer" style="text-align:right"><span class="cancel">取消</span></div>
+          </div>
+          <div class="cat-grid">
+            <div class="cat-cell on"><div class="dot">🍜</div>餐饮</div>
+            <div class="cat-cell"><div class="dot">☕</div>咖啡</div>
+            <div class="cat-cell"><div class="dot">🚌</div>交通</div>
+            <div class="cat-cell"><div class="dot">🛍️</div>购物</div>
+            <div class="cat-cell"><div class="dot">👕</div>服饰</div>
+            <div class="cat-cell"><div class="dot">🧻</div>日用</div>
+            <div class="cat-cell"><div class="dot">🎮</div>娱乐</div>
+            <div class="cat-cell"><div class="dot">💻</div>数码</div>
+            <div class="cat-cell"><div class="dot">💊</div>医疗</div>
+            <div class="cat-cell"><div class="dot">🏠</div>住房</div>
+            <div class="cat-cell"><div class="dot">💡</div>水电</div>
+            <div class="cat-cell"><div class="dot">📱</div>通讯</div>
+            <div class="cat-cell"><div class="dot">⚙️</div>设置</div>
+          </div>
+          <div class="sheet">
+            <div class="handle"></div>
+            <div class="date-row">📅 今天</div>
+            <div class="amount-field"><span>¥ </span>32.00</div>
+            <div class="chips">
+              <span class="chip on">🏦 银行卡</span>
+              <span class="chip">💬 微信</span>
+              <span class="chip">💙 支付宝</span>
+            </div>
+            <div class="field">备注</div>
+            <div class="actions">
+              <span class="action-btn">🖼 相册</span>
+              <span class="action-btn">📷 拍照</span>
+              <span class="action-btn" style="background:var(--shark-green);color:var(--on-green)">↻ 再记一笔</span>
+            </div>
+            <div class="btn-primary">完成</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-label">记账</div>
+    </div>
+
+    <!-- 3. 日历 -->
+    <div class="device-wrap">
+      <div class="phone">
+        <div class="status-bar light"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="screen">
+          <div class="page-banner">日历</div>
+          <div class="cal-nav"><span>‹</span> 2026年9月 <span>›</span></div>
+          <div class="cal-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="cal-days">
+            <div class="cal-day"></div><div class="cal-day sel has">1</div>
+            <div class="cal-day">2</div><div class="cal-day has">3</div><div class="cal-day">4</div>
+            <div class="cal-day has">5</div><div class="cal-day">6</div><div class="cal-day">7</div>
+            <div class="cal-day">8</div><div class="cal-day has">9</div><div class="cal-day">10</div>
+            <div class="cal-day">11</div><div class="cal-day has">12</div><div class="cal-day">13</div>
+            <div class="cal-day">14</div>
+          </div>
+          <div class="scroll">
+            <div class="day-header"><span>9月1日 星期一</span><span>支出: 86.00</span></div>
+            <div class="record">
+              <div class="icon">☕</div>
+              <div class="info"><div class="title">咖啡</div><div class="sub">编号 A12</div></div>
+              <div class="amt" style="color:var(--expense)">-18.00</div>
+            </div>
+            <div class="record">
+              <div class="icon">🍜</div>
+              <div class="info"><div class="title">餐饮</div></div>
+              <div class="amt" style="color:var(--expense)">-32.00</div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-nav-wrap">
+          <div class="bottom-nav">
+            <div><span class="ico">📋</span>明细</div>
+            <div class="on"><span class="ico">📅</span>日历</div>
+            <div class="fab-col"><div class="fab">+</div><div class="fab-label">记账</div></div>
+            <div><span class="ico">📊</span>图表</div>
+            <div><span class="ico">👤</span>我的</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-label">日历</div>
+    </div>
+
+    <!-- 4. 图表 -->
+    <div class="device-wrap">
+      <div class="phone">
+        <div class="status-bar light"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="screen scroll" style="background:var(--soft-bg)">
+          <div class="page-banner">图表</div>
+          <div style="padding:12px 16px 0">
+            <div class="seg"><span>周</span><span class="on">月</span><span>年</span></div>
+            <div class="seg"><span class="on">支出</span><span>收入</span></div>
+          </div>
+          <div class="card" style="margin:0 16px">
+            <div class="cal-nav" style="padding:0 0 8px;background:transparent">
+              <span>‹</span> 2026年9月 <span>›</span>
+            </div>
+            <div class="stat-row">
+              <div><small>总计</small><b style="color:var(--expense)">1,286.00</b></div>
+              <div><small>平均</small><b>42.87</b></div>
+            </div>
+            <div style="font-size:13px;color:var(--mute)">比上月少 328.00</div>
+            <div class="bars">
+              <i style="height:35%"></i><i style="height:70%"></i><i style="height:20%"></i>
+              <i style="height:55%"></i><i style="height:90%"></i><i style="height:40%"></i>
+              <i style="height:25%"></i>
+            </div>
+          </div>
+          <div class="section-head" style="padding:0 16px">分类排行</div>
+          <div class="card" style="margin:0 16px;padding:8px 16px">
+            <div class="rank"><span>🍜</span><span>餐饮</span><div class="bar"><i style="width:48%"></i></div><span>420</span></div>
+            <div class="rank"><span>🛍️</span><span>购物</span><div class="bar"><i style="width:32%"></i></div><span>280</span></div>
+            <div class="rank"><span>☕</span><span>咖啡</span><div class="bar"><i style="width:18%"></i></div><span>156</span></div>
+          </div>
+          <div class="section-head" style="padding:0 16px">星期几习惯</div>
+          <div class="card" style="margin:0 16px 16px">
+            <div style="font-size:13px;color:var(--mute);margin-bottom:10px">这个区间里，哪天最容易出手</div>
+            <div class="bars" style="height:48px">
+              <i style="height:30%"></i><i style="height:50%"></i><i style="height:40%"></i>
+              <i style="height:70%"></i><i style="height:90%"></i><i style="height:60%"></i>
+              <i style="height:35%"></i>
+            </div>
+            <div style="font-size:12px;color:var(--mute);margin-top:8px">周五最能花，一共 386.00</div>
+          </div>
+        </div>
+        <div class="bottom-nav-wrap">
+          <div class="bottom-nav">
+            <div><span class="ico">📋</span>明细</div>
+            <div><span class="ico">📅</span>日历</div>
+            <div class="fab-col"><div class="fab">+</div><div class="fab-label">记账</div></div>
+            <div class="on"><span class="ico">📊</span>图表</div>
+            <div><span class="ico">👤</span>我的</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-label">图表</div>
+    </div>
+
+    <!-- 5. 我的 -->
+    <div class="device-wrap">
+      <div class="phone">
+        <div class="status-bar light"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="screen scroll" style="background:var(--soft-bg)">
+          <div class="page-banner">我的</div>
+          <div class="profile-card">
+            <img class="avatar" src="../app/src/main/res/drawable/brand_cover.jpg" alt="绿豆" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <div class="avatar" style="display:none;align-items:center;justify-content:center;font-size:28px">🫘</div>
+            <div><div class="name">绿豆小账本</div></div>
+            <div class="days"><b>128</b><small>记账天数</small></div>
+          </div>
+          <div class="section-head">账本</div>
+          <div class="list-card">
+            <div class="list-row"><span class="ico">📂</span><span class="grow">分类管理</span><span class="arrow">›</span></div>
+            <div class="list-row"><span class="ico">🏦</span><span class="grow">账户与转账</span><span class="arrow">›</span></div>
+            <div class="list-row"><span class="ico">⏰</span><span class="grow">按时默认分类</span><span class="arrow">›</span></div>
+            <div class="list-row"><span class="ico">💰</span><span class="grow">月度预算</span><span class="trail">4,000.00</span><span class="arrow">›</span></div>
+            <div class="list-row"><span class="ico">📤</span><span class="grow">导出账单</span><span class="arrow">›</span></div>
+            <div class="list-row"><span class="ico">📥</span><span class="grow">导入账单</span><span class="arrow">›</span></div>
+          </div>
+          <div class="section-head">提醒</div>
+          <div class="list-card">
+            <div class="list-row switch-row">
+              <span class="ico">🔔</span><span class="grow">每天记账提醒</span>
+              <span class="test-link">测试</span><div class="switch"></div>
+            </div>
+            <div class="list-row"><span class="ico">⏰</span><span class="grow">提醒时间</span><span class="trail">21:00</span><span class="arrow">›</span></div>
+          </div>
+          <div class="section-head">外观</div>
+          <div class="list-card">
+            <div class="list-row"><span class="ico">🎨</span><span class="grow">一键换肤</span><span class="trail">薄荷</span><span class="arrow">›</span></div>
+            <div class="skin-row">
+              <div class="swatch on" style="width:22px;height:22px;background:#8FD9B0"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#5EC4B6"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#7EB8D4"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#C5D89A"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#C4B5E0"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#F5B7B1"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#F5B97A"></div>
+              <div class="swatch" style="width:22px;height:22px;background:#E8A0B8"></div>
+            </div>
+          </div>
+          <div class="section-head">关于</div>
+          <div class="list-card" style="margin-bottom:20px">
+            <div class="list-row"><span class="ico">ℹ️</span><span class="grow">版本</span><span class="trail">1.0.2</span></div>
+          </div>
+        </div>
+        <div class="bottom-nav-wrap">
+          <div class="bottom-nav">
+            <div><span class="ico">📋</span>明细</div>
+            <div><span class="ico">📅</span>日历</div>
+            <div class="fab-col"><div class="fab">+</div><div class="fab-label">记账</div></div>
+            <div><span class="ico">📊</span>图表</div>
+            <div class="on"><span class="ico">👤</span>我的</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-label">我的</div>
+    </div>
+  </div>
+
+  <script>
+    const skins = {
+      mint:    { green: '#8FD9B0', on: '#1C3D2F', dark: '#2F8F68', soft: '#F2F8F4', day: '#E8F2EB' },
+      teal:    { green: '#5EC4B6', on: '#12352F', dark: '#1F8A7A', soft: '#F1F8F7', day: '#E4F2F0' },
+      ocean:   { green: '#7EB8D4', on: '#163044', dark: '#3A7CA5', soft: '#F2F6F9', day: '#E6EEF3' },
+      matcha:  { green: '#C5D89A', on: '#2A3A14', dark: '#6B8F3A', soft: '#F6F8F0', day: '#EEF3E4' },
+      lavender:{ green: '#C4B5E0', on: '#2C2044', dark: '#6B5B95', soft: '#F6F3F9', day: '#EEEAF4' },
+      peach:   { green: '#F5B7B1', on: '#4A2220', dark: '#C45C5C', soft: '#F9F3F2', day: '#F5EBEA' },
+      sunset:  { green: '#F5B97A', on: '#4A2E10', dark: '#C47A2F', soft: '#F8F4EE', day: '#F4EBDD' },
+      rose:    { green: '#E8A0B8', on: '#4A2030', dark: '#B85A7A', soft: '#F8F2F5', day: '#F3E6EC' },
+    };
+    function applySkin(key) {
+      const s = skins[key] || skins.mint;
+      const r = document.documentElement.style;
+      r.setProperty('--shark-green', s.green);
+      r.setProperty('--on-green', s.on);
+      r.setProperty('--shark-green-dark', s.dark);
+      r.setProperty('--soft-bg', s.soft);
+      r.setProperty('--day-bar', s.day);
+      r.setProperty('--income', s.dark);
+      document.querySelectorAll('.skin-bar .swatch').forEach(el => {
+        el.classList.toggle('on', el.dataset.skin === key);
+      });
+    }
+    document.querySelectorAll('.skin-bar .swatch').forEach(el => {
+      el.addEventListener('click', () => applySkin(el.dataset.skin));
+    });
+  </script>
+</body>
+</html>
