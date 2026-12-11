@@ -15,7 +15,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import com.fengdoudou.ledger.data.AppearanceMode
 import com.fengdoudou.ledger.data.LedgerSkin
@@ -479,7 +478,6 @@ fun LedgerTheme(
     SideEffect {
         val activity = view.context as? Activity ?: return@SideEffect
         val dark = palette.isDark
-        val nav = palette.cardWhite.toArgb()
         (activity as? ComponentActivity)?.enableEdgeToEdge(
             statusBarStyle = if (dark) {
                 SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -490,16 +488,17 @@ fun LedgerTheme(
                 )
             },
             navigationBarStyle = if (dark) {
-                SystemBarStyle.dark(nav)
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
             } else {
-                SystemBarStyle.light(nav, nav)
+                SystemBarStyle.light(
+                    android.graphics.Color.TRANSPARENT,
+                    android.graphics.Color.TRANSPARENT,
+                )
             },
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.window.isNavigationBarContrastEnforced = false
         }
-        @Suppress("DEPRECATION")
-        activity.window.navigationBarColor = nav
     }
     val scheme = if (palette.isDark) {
         darkColorScheme(
@@ -509,6 +508,11 @@ fun LedgerTheme(
             onSecondary = palette.onAccent,
             background = palette.softBg,
             surface = palette.cardWhite,
+            surfaceContainerLowest = palette.cardWhite,
+            surfaceContainerLow = palette.cardWhite,
+            surfaceContainer = palette.cardWhite,
+            surfaceContainerHigh = palette.cardWhite,
+            surfaceContainerHighest = palette.iosFill,
             onBackground = palette.ink,
             onSurface = palette.ink,
             onSurfaceVariant = palette.muteGray,
@@ -524,6 +528,11 @@ fun LedgerTheme(
             onSecondary = Color.White,
             background = palette.softBg,
             surface = palette.cardWhite,
+            surfaceContainerLowest = palette.cardWhite,
+            surfaceContainerLow = palette.cardWhite,
+            surfaceContainer = palette.cardWhite,
+            surfaceContainerHigh = palette.cardWhite,
+            surfaceContainerHighest = palette.iosFill,
             onBackground = palette.ink,
             onSurface = palette.ink,
             onSurfaceVariant = palette.muteGray,

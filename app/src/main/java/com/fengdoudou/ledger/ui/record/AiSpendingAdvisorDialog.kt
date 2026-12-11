@@ -17,12 +17,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,16 +30,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fengdoudou.ledger.ai.AiSpendingAdvice
 import com.fengdoudou.ledger.ui.LedgerViewModel
+import com.fengdoudou.ledger.ui.theme.CardWhite
 import com.fengdoudou.ledger.ui.theme.ExpenseRed
 import com.fengdoudou.ledger.ui.theme.Ink
 import com.fengdoudou.ledger.ui.theme.IosFill
+import com.fengdoudou.ledger.ui.theme.IosFilledTextField
 import com.fengdoudou.ledger.ui.theme.IosGreen
 import com.fengdoudou.ledger.ui.theme.MuteGray
 import com.fengdoudou.ledger.ui.theme.SharkGreenDark
@@ -53,6 +50,7 @@ import kotlinx.coroutines.launch
 fun AiSpendingAdvisorDialog(
     amountYuan: Double,
     onDismiss: () -> Unit,
+    onGiveUp: () -> Unit = onDismiss,
     viewModel: LedgerViewModel,
 ) {
     val context = LocalContext.current
@@ -63,18 +61,19 @@ fun AiSpendingAdvisorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = CardWhite,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Outlined.Psychology,
                     contentDescription = null,
                     tint = IosGreen,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     " 绿豆拔草参谋",
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     color = Ink,
                 )
             }
@@ -83,25 +82,15 @@ fun AiSpendingAdvisorDialog(
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (advice == null) {
                     Text(
-                        "准备剁手 ¥%.2f？告诉绿豆你想买什么，让 AI 结合本月结余帮你泼盆冷水冷敷一下：".format(amountYuan),
+                        "准备剁手 ¥%.2f？告诉绿豆你想买什么，结合本月结余帮你评估：".format(amountYuan),
                         fontSize = 13.sp,
                         color = MuteGray,
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    IosFilledTextField(
                         value = itemText,
                         onValueChange = { itemText = it },
-                        placeholder = { Text("例如：某品牌的联名周边 / 新款外套") },
-                        label = { Text("想买的物品或理由") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = IosGreen,
-                            focusedLabelColor = IosGreen,
-                            cursorColor = IosGreen,
-                            focusedContainerColor = IosFill,
-                            unfocusedContainerColor = IosFill,
-                        ),
+                        placeholder = "例如：联名周边 / 新款外套",
                     )
 
                     if (isLoading) {
@@ -173,7 +162,7 @@ fun AiSpendingAdvisorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
+                                .background(CardWhite)
                                 .padding(10.dp),
                         ) {
                             Text(
@@ -189,11 +178,11 @@ fun AiSpendingAdvisorDialog(
         },
         confirmButton = {
             if (advice == null) {
-                Button(
+                TextButton(
                     onClick = {
                         if (itemText.isBlank()) {
                             Toast.makeText(context, "请先输入想买的物品", Toast.LENGTH_SHORT).show()
-                            return@Button
+                            return@TextButton
                         }
                         isLoading = true
                         scope.launch {
@@ -208,22 +197,18 @@ fun AiSpendingAdvisorDialog(
                         }
                     },
                     enabled = !isLoading,
-                    colors = ButtonDefaults.buttonColors(containerColor = IosGreen),
                 ) {
-                    Text("让绿豆分析", fontWeight = FontWeight.SemiBold)
+                    Text("让绿豆分析", color = SharkGreenDark, fontWeight = FontWeight.SemiBold)
                 }
             } else {
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = IosGreen),
-                ) {
-                    Text("听劝！不买了", fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onGiveUp) {
+                    Text("听劝！不买了", color = SharkGreenDark, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(if (advice == null) "取消" else "还是要买", color = MuteGray)
+                Text(if (advice == null) "取消" else "还是要买", color = SharkGreenDark)
             }
         },
     )

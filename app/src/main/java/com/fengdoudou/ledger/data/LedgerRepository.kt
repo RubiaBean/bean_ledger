@@ -1,11 +1,14 @@
 package com.fengdoudou.ledger.data
 
+import androidx.room.withTransaction
 import com.fengdoudou.ledger.util.CsvImportParse
 import com.fengdoudou.ledger.util.CsvImporter
 import com.fengdoudou.ledger.util.RecordPhotos
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -22,7 +25,20 @@ class LedgerRepository(
     private val recordDao = db.recordDao()
     private val accountDao = db.accountDao()
     private val recurringDao = db.recurringDao()
+    private val recurringMutex = Mutex()
     private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    data class BatchRecordInput(
+        val amountCents: Long,
+        val type: RecordType,
+        val categoryId: Long,
+        val accountId: Long,
+        val toAccountId: Long? = null,
+        val note: String = "",
+        val happenedAt: Long,
+        val photoPath: String = "",
+        val coffeeNo: String = "",
+    )
 
     fun observeCategories(type: RecordType): Flow<List<CategoryEntity>> =
         categoryDao.observeByType(type)
@@ -36,6 +52,44 @@ class LedgerRepository(
     }
 
     fun observeBookkeepingDays(): Flow<Int> = recordDao.observeBookkeepingDays()
+
+    fun observeTotalRecordCount(): Flow<Int> = recordDao.observeTotalCount()
+
+    suspend fun frequentNotesForCategory(categoryId: Long): List<String> =
+        recordDao.frequentNotesForCategory(categoryId)
+
+    suspend fun batchSaveRecords(items: List<BatchRecordInput>) {
+        if (items.isEmpty()) return
+        db.withTransaction {
+            val now = System.currentTimeMillis()
+            var lastAcc: Long? = null
+            items.forEach { item ->
+                val resolvedCategory = if (item.type == RecordType.TRANSFER) {
+                    transferCategoryId()
+                } else {
+                    item.categoryId
+                }
+                val resolvedTo = if (item.type == RecordType.TRANSFER) item.toAccountId else null
+                recordDao.insert(
+                    RecordEntity(
+                        amountCents = item.amountCents,
+                        type = item.type,
+                        categoryId = resolvedCategory,
+                        accountId = item.accountId,
+                        toAccountId = resolvedTo,
+                        note = item.note.trim(),
+                        happenedAt = item.happenedAt,
+                        photoPath = item.photoPath,
+                        coffeeNo = item.coffeeNo.trim(),
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+                lastAcc = item.accountId
+            }
+            lastAcc?.let { prefs.setLastAccountId(it) }
+        }
+    }
 
     fun observeRange(startDate: LocalDate, endExclusive: LocalDate): Flow<List<RecordWithCategory>> {
         val start = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -174,6 +228,8 @@ class LedgerRepository(
     suspend fun deleteCategory(id: Long): String? {
         val used = recordDao.countByCategory(id)
         if (used > 0) return "该分类已有 $used 笔记账，无法删除"
+        val recurringCount = recurringDao.countByCategory(id)
+        if (recurringCount > 0) return "该分类已有 $recurringCount 条周期记账，无法删除"
         val old = categoryDao.getById(id) ?: return null
         categoryDao.delete(old)
         reindex(old.type)
@@ -193,8 +249,10 @@ class LedgerRepository(
         if (from !in list.indices || to !in list.indices || from == to) return
         val moved = list.removeAt(from)
         list.add(to, moved)
-        list.forEachIndexed { i, item ->
-            if (item.sortOrder != i) categoryDao.update(item.copy(sortOrder = i))
+        db.withTransaction {
+            list.forEachIndexed { i, item ->
+                if (item.sortOrder != i) categoryDao.update(item.copy(sortOrder = i))
+            }
         }
     }
 
@@ -217,51 +275,53 @@ class LedgerRepository(
         if (parsed.rows.isEmpty()) {
             return ImportResult(0, 0, parsed.failed)
         }
-        val existing = recordDao.getAll().map {
-            importKey(
-                it.record.happenedAt,
-                it.record.type,
-                it.category.name,
-                it.account.name,
-                it.toAccount?.name.orEmpty(),
-                it.record.amountCents,
-                it.record.note,
-            )
-        }.toMutableSet()
-        var imported = 0
-        var skipped = 0
-        for (row in parsed.rows) {
-            val key = importKey(
-                row.happenedAt,
-                row.type,
-                row.categoryName,
-                row.accountName,
-                row.toAccountName,
-                row.amountCents,
-                row.note,
-            )
-            if (key in existing) {
-                skipped++
-                continue
+        return db.withTransaction {
+            val existing = recordDao.getAll().map {
+                importKey(
+                    it.record.happenedAt,
+                    it.record.type,
+                    it.category.name,
+                    it.account.name,
+                    it.toAccount?.name.orEmpty(),
+                    it.record.amountCents,
+                    it.record.note,
+                )
+            }.toMutableSet()
+            var imported = 0
+            var skipped = 0
+            for (row in parsed.rows) {
+                val key = importKey(
+                    row.happenedAt,
+                    row.type,
+                    row.categoryName,
+                    row.accountName,
+                    row.toAccountName,
+                    row.amountCents,
+                    row.note,
+                )
+                if (key in existing) {
+                    skipped++
+                    continue
+                }
+                val categoryId = findOrCreateCategory(row.categoryName, row.type)
+                val accountId = findOrCreateAccount(row.accountName)
+                val toId = row.toAccountName.takeIf { it.isNotBlank() }?.let { findOrCreateAccount(it) }
+                saveRecord(
+                    id = null,
+                    amountCents = row.amountCents,
+                    type = row.type,
+                    categoryId = categoryId,
+                    note = row.note,
+                    happenedAt = row.happenedAt,
+                    accountId = accountId,
+                    toAccountId = toId,
+                    coffeeNo = row.coffeeNo,
+                )
+                existing.add(key)
+                imported++
             }
-            val categoryId = findOrCreateCategory(row.categoryName, row.type)
-            val accountId = findOrCreateAccount(row.accountName)
-            val toId = row.toAccountName.takeIf { it.isNotBlank() }?.let { findOrCreateAccount(it) }
-            saveRecord(
-                id = null,
-                amountCents = row.amountCents,
-                type = row.type,
-                categoryId = categoryId,
-                note = row.note,
-                happenedAt = row.happenedAt,
-                accountId = accountId,
-                toAccountId = toId,
-                coffeeNo = row.coffeeNo,
-            )
-            existing.add(key)
-            imported++
+            ImportResult(imported, skipped, parsed.failed)
         }
-        return ImportResult(imported, skipped, parsed.failed)
     }
 
     private fun importKey(
@@ -456,38 +516,75 @@ class LedgerRepository(
     }
 
     suspend fun generateDueRecurring() {
-        val today = startOfDay(LocalDate.now())
-        val rules = recurringDao.getEnabled()
-        for (rule in rules) {
-            var next = rule.nextAt
-            var hops = 0
-            while (next <= today && hops < 36) {
-                saveRecord(
-                    id = null,
-                    amountCents = rule.amountCents,
-                    type = rule.type,
-                    categoryId = rule.categoryId,
-                    accountId = rule.accountId,
-                    toAccountId = rule.toAccountId,
-                    note = rule.note.ifBlank { "周期记账" },
-                    happenedAt = next,
-                )
-                next = advanceRecurring(next, rule.frequency)
-                hops++
-            }
-            if (next != rule.nextAt) {
-                recurringDao.update(rule.copy(nextAt = next))
+        recurringMutex.withLock {
+            val today = startOfDay(LocalDate.now())
+            db.withTransaction {
+                val rules = recurringDao.getEnabled()
+                for (rule in rules) {
+                    if (rule.amountCents <= 0L) continue
+                    if (accountDao.getById(rule.accountId) == null) continue
+                    val resolvedCategoryId = if (rule.type == RecordType.TRANSFER) {
+                        val toId = rule.toAccountId
+                        if (toId == null || toId == rule.accountId || accountDao.getById(toId) == null) {
+                            continue
+                        }
+                        transferCategoryId()
+                    } else {
+                        if (categoryDao.getById(rule.categoryId) == null) continue
+                        rule.categoryId
+                    }
+                    var next = rule.nextAt
+                    var hops = 0
+                    while (next <= today && hops < 36) {
+                        saveRecord(
+                            id = null,
+                            amountCents = rule.amountCents,
+                            type = rule.type,
+                            categoryId = resolvedCategoryId,
+                            accountId = rule.accountId,
+                            toAccountId = rule.toAccountId,
+                            note = rule.note.ifBlank { "周期记账" },
+                            happenedAt = next,
+                        )
+                        next = advanceRecurring(next, rule.frequency)
+                        hops++
+                    }
+                    if (next != rule.nextAt) {
+                        recurringDao.update(rule.copy(nextAt = next))
+                    }
+                }
             }
         }
     }
 
+    suspend fun triggerRecurringNow(id: Long): Boolean {
+        val rule = recurringDao.getById(id) ?: return false
+        if (rule.amountCents <= 0L) return false
+        if (accountDao.getById(rule.accountId) == null) return false
+        val resolvedCategoryId = if (rule.type == RecordType.TRANSFER) {
+            val toId = rule.toAccountId ?: return false
+            if (toId == rule.accountId || accountDao.getById(toId) == null) return false
+            transferCategoryId()
+        } else {
+            if (categoryDao.getById(rule.categoryId) == null) return false
+            rule.categoryId
+        }
+        saveRecord(
+            id = null,
+            amountCents = rule.amountCents,
+            type = rule.type,
+            categoryId = resolvedCategoryId,
+            accountId = rule.accountId,
+            toAccountId = rule.toAccountId,
+            note = rule.note.ifBlank { "周期记账" },
+            happenedAt = System.currentTimeMillis(),
+        )
+        return true
+    }
+
     private fun advanceRecurring(millis: Long, frequency: RecurringFrequency): Long {
         val date = toLocalDate(millis)
-        val next = when (frequency) {
-            RecurringFrequency.DAILY -> date.plusDays(1)
-            RecurringFrequency.WEEKLY -> date.plusWeeks(1)
-            RecurringFrequency.MONTHLY -> date.plusMonths(1)
-        }
+        val next = nextRecurringDate(date, frequency)
         return startOfDay(next)
     }
 
@@ -559,3 +656,10 @@ class LedgerRepository(
             }
     }
 }
+
+internal fun nextRecurringDate(date: LocalDate, frequency: RecurringFrequency): LocalDate =
+    when (frequency) {
+        RecurringFrequency.DAILY -> date.plusDays(1)
+        RecurringFrequency.WEEKLY -> date.plusWeeks(1)
+        RecurringFrequency.MONTHLY -> date.plusMonths(1)
+    }

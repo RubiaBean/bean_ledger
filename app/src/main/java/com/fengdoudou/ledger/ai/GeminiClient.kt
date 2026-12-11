@@ -16,6 +16,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToLong
 
 object GeminiClient {
 
@@ -271,7 +272,7 @@ object GeminiClient {
             val jsonStr = stripJson(text)
             val obj = JSONObject(jsonStr)
             val amountYuan = obj.optDouble("amountYuan", 0.0)
-            val cents = (amountYuan * 100).toLong()
+            val cents = (amountYuan * 100.0).roundToLong()
             val typeStr = obj.optString("type", "EXPENSE")
             val type = if (typeStr.equals("INCOME", ignoreCase = true)) RecordType.INCOME else RecordType.EXPENSE
             val category = obj.optString("category", "").trim()
@@ -332,7 +333,7 @@ object GeminiClient {
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
                 val amountYuan = obj.optDouble("amountYuan", 0.0)
-                val cents = (amountYuan * 100).toLong()
+                val cents = (amountYuan * 100.0).roundToLong()
                 val typeStr = obj.optString("type", "EXPENSE")
                 val type = if (typeStr.equals("INCOME", ignoreCase = true)) RecordType.INCOME else RecordType.EXPENSE
                 val category = obj.optString("category", "").trim()

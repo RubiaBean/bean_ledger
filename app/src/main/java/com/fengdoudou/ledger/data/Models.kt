@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import java.time.LocalDate
 
 enum class RecordType {
     EXPENSE,
@@ -157,6 +158,13 @@ data class CategoryTotal(
 data class WeekdayTotal(
     val label: String,
     val amountCents: Long,
+)
+
+data class ChartBucket(
+    val axisLabel: String,
+    val detailLabel: String,
+    val amountCents: Long,
+    val date: LocalDate? = null,
 )
 
 data class YearReport(

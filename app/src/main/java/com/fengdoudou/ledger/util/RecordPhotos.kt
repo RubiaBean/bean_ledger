@@ -3,8 +3,10 @@ package com.fengdoudou.ledger.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.util.UUID
 
@@ -37,10 +39,42 @@ object RecordPhotos {
         BitmapFactory.decodeFile(path, bounds)
         val longest = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
         val sample = (longest / size).coerceAtLeast(1)
-        return BitmapFactory.decodeFile(
+        val bitmap = BitmapFactory.decodeFile(
             path,
             BitmapFactory.Options().apply { inSampleSize = sample },
-        )
+        ) ?: return null
+        return applyExifOrientation(path, bitmap)
+    }
+
+    private fun applyExifOrientation(path: String, bitmap: Bitmap): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(path).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.preScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.preScale(-1f, 1f)
+            }
+            else -> return bitmap
+        }
+        return runCatching {
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (rotated != bitmap) bitmap.recycle()
+            rotated
+        }.getOrDefault(bitmap)
     }
 
     fun delete(path: String) {

@@ -14,28 +14,20 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val app = context.applicationContext
         val prefs = LedgerPrefs(app)
-        when (intent?.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
-                if (prefs.reminderEnabled()) {
-                    ReminderScheduler.schedule(app, prefs.reminderHour(), prefs.reminderMinute())
+        if (intent?.action != ReminderScheduler.ACTION) return
+        if (!prefs.reminderEnabled()) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val recorded = runCatching {
+                    (app as? LedgerApplication)?.repository?.hasRecordOn(LocalDate.now())
+                }.getOrNull() == true
+                if (!recorded) {
+                    ReminderNotifier.show(app)
                 }
-            }
-            ReminderScheduler.ACTION -> {
-                if (!prefs.reminderEnabled()) return
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        val recorded = runCatching {
-                            (app as? LedgerApplication)?.repository?.hasRecordOn(LocalDate.now())
-                        }.getOrNull() == true
-                        if (!recorded) {
-                            ReminderNotifier.show(app)
-                        }
-                        ReminderScheduler.schedule(app, prefs.reminderHour(), prefs.reminderMinute())
-                    } finally {
-                        pending.finish()
-                    }
-                }
+                ReminderScheduler.schedule(app, prefs.reminderHour(), prefs.reminderMinute())
+            } finally {
+                pending.finish()
             }
         }
     }

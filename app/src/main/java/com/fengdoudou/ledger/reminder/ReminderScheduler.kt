@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import java.util.Calendar
 
 object ReminderScheduler {
@@ -18,7 +19,16 @@ object ReminderScheduler {
         val app = context.applicationContext
         val manager = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAt = nextTriggerMillis(hour, minute)
-        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending(app))
+        val canExact = Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+        if (canExact) {
+            runCatching {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending(app))
+            }.onFailure {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending(app))
+            }
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending(app))
+        }
     }
 
     fun cancel(context: Context) {

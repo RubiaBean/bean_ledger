@@ -17,12 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,11 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,8 +43,10 @@ import com.fengdoudou.ledger.ui.theme.ExpenseRed
 import com.fengdoudou.ledger.ui.theme.IncomeGreen
 import com.fengdoudou.ledger.ui.theme.Ink
 import com.fengdoudou.ledger.ui.theme.IosFill
+import com.fengdoudou.ledger.ui.theme.IosFilledTextField
 import com.fengdoudou.ledger.ui.theme.IosGreen
 import com.fengdoudou.ledger.ui.theme.MuteGray
+import com.fengdoudou.ledger.ui.theme.SharkGreenDark
 import com.fengdoudou.ledger.util.toDisplayYuan
 import kotlinx.coroutines.launch
 
@@ -60,24 +58,25 @@ fun AiQuickRecordDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var inputText by remember { mutableStateOf("") }
+    var inputText by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var parsedList by remember { mutableStateOf<List<AiParsedRecord>>(emptyList()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = CardWhite,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Outlined.AutoAwesome,
                     contentDescription = null,
                     tint = IosGreen,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     " 绿豆大白话记账",
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     color = Ink,
                 )
             }
@@ -95,26 +94,13 @@ fun AiQuickRecordDialog(
                         color = MuteGray,
                     )
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    IosFilledTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
-                        placeholder = {
-                            Text(
-                                "例如：\n• 晚上和朋友吃火锅260AA每人130\n• 早餐包子6块，中午外卖25\n• 发工资了到账8500",
-                                fontSize = 13.sp,
-                                color = MuteGray.copy(alpha = 0.7f),
-                            )
-                        },
+                        placeholder = "例如：晚上火锅260AA每人130；发工资8500",
+                        singleLine = false,
                         minLines = 3,
                         maxLines = 5,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = IosGreen,
-                            focusedLabelColor = IosGreen,
-                            cursorColor = IosGreen,
-                            focusedContainerColor = IosFill,
-                            unfocusedContainerColor = IosFill,
-                        ),
                     )
 
                     if (isLoading) {
@@ -204,11 +190,11 @@ fun AiQuickRecordDialog(
         },
         confirmButton = {
             if (parsedList.isEmpty()) {
-                Button(
+                TextButton(
                     onClick = {
                         if (inputText.isBlank()) {
                             Toast.makeText(context, "请先输入记账内容", Toast.LENGTH_SHORT).show()
-                            return@Button
+                            return@TextButton
                         }
                         isLoading = true
                         scope.launch {
@@ -229,12 +215,11 @@ fun AiQuickRecordDialog(
                         }
                     },
                     enabled = !isLoading,
-                    colors = ButtonDefaults.buttonColors(containerColor = IosGreen),
                 ) {
-                    Text("智能识别", fontWeight = FontWeight.SemiBold)
+                    Text("智能识别", color = SharkGreenDark, fontWeight = FontWeight.SemiBold)
                 }
             } else {
-                Button(
+                TextButton(
                     onClick = {
                         viewModel.batchInsertAiRecords(parsedList) {
                             Toast.makeText(context, "已成功记入 ${parsedList.size} 笔账单！🎉", Toast.LENGTH_SHORT).show()
@@ -242,9 +227,8 @@ fun AiQuickRecordDialog(
                             onDismiss()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = IosGreen),
                 ) {
-                    Text("确认记入 (${parsedList.size}笔)", fontWeight = FontWeight.SemiBold)
+                    Text("确认记入 (${parsedList.size}笔)", color = SharkGreenDark, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -258,7 +242,7 @@ fun AiQuickRecordDialog(
                     }
                 },
             ) {
-                Text(if (parsedList.isNotEmpty()) "重新输入" else "取消", color = MuteGray)
+                Text(if (parsedList.isNotEmpty()) "重新输入" else "取消", color = SharkGreenDark)
             }
         },
     )

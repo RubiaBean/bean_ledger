@@ -13,8 +13,8 @@ android {
         applicationId = "com.fengdoudou.ledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.2.5"
+        versionCode = 18
+        versionName = "1.2.7"
     }
 
     buildTypes {
@@ -66,4 +66,6 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    testImplementation("junit:junit:4.13.2")
 }

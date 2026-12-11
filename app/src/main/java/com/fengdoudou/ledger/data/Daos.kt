@@ -77,6 +77,9 @@ interface RecurringDao {
     @Query("SELECT * FROM recurring WHERE enabled = 1")
     suspend fun getEnabled(): List<RecurringEntity>
 
+    @Query("SELECT COUNT(*) FROM recurring WHERE categoryId = :categoryId")
+    suspend fun countByCategory(categoryId: Long): Int
+
     @Query("SELECT COUNT(*) FROM recurring WHERE accountId = :accountId OR toAccountId = :accountId")
     suspend fun countByAccount(accountId: Long): Int
 
@@ -108,7 +111,7 @@ interface RecurringDao {
 @Dao
 interface RecordDao {
     @Transaction
-    @Query("SELECT * FROM records WHERE happenedAt BETWEEN :start AND :endExclusive ORDER BY happenedAt DESC, id DESC")
+    @Query("SELECT * FROM records WHERE happenedAt >= :start AND happenedAt < :endExclusive ORDER BY happenedAt DESC, id DESC")
     fun observeInRange(start: Long, endExclusive: Long): Flow<List<RecordWithCategory>>
 
     @Transaction
@@ -143,6 +146,20 @@ interface RecordDao {
 
     @Query("SELECT COUNT(DISTINCT date(happenedAt / 1000, 'unixepoch', 'localtime')) FROM records")
     fun observeBookkeepingDays(): Flow<Int>
+
+    @Query(
+        """
+        SELECT note FROM records
+        WHERE categoryId = :categoryId AND note != ''
+        GROUP BY note
+        ORDER BY COUNT(*) DESC, MAX(happenedAt) DESC
+        LIMIT 6
+        """,
+    )
+    suspend fun frequentNotesForCategory(categoryId: Long): List<String>
+
+    @Query("SELECT COUNT(*) FROM records")
+    fun observeTotalCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM records WHERE happenedAt >= :start AND happenedAt < :endExclusive")
     suspend fun countInRange(start: Long, endExclusive: Long): Int

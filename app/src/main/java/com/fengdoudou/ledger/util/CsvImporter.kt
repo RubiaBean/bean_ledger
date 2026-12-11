@@ -88,8 +88,8 @@ object CsvImporter {
                 accountName = account,
                 toAccountName = toAccount,
                 amountCents = amount,
-                note = note.trim('"').replace("\"\"", "\""),
-                coffeeNo = coffeeNo.trim('"').replace("\"\"", "\""),
+                note = note,
+                coffeeNo = coffeeNo,
             )
         }
     }

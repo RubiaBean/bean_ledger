@@ -30,11 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -50,7 +46,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -71,10 +66,12 @@ import com.fengdoudou.ledger.ui.category.CategoryScreen
 import com.fengdoudou.ledger.ui.home.HomeScreen
 import com.fengdoudou.ledger.ui.mine.MineScreen
 import com.fengdoudou.ledger.ui.record.AddRecordScreen
+import com.fengdoudou.ledger.ui.recurring.RecurringScreen
 import com.fengdoudou.ledger.ui.search.SearchScreen
 import com.fengdoudou.ledger.ui.stats.StatsScreen
 import com.fengdoudou.ledger.ui.timerule.TimeRuleScreen
 import com.fengdoudou.ledger.ui.theme.CardWhite
+import com.fengdoudou.ledger.ui.theme.IosHairline
 import com.fengdoudou.ledger.ui.theme.LedgerTheme
 import com.fengdoudou.ledger.ui.theme.LocalHideAmounts
 import com.fengdoudou.ledger.ui.theme.MuteGray
@@ -88,6 +85,8 @@ fun LedgerApp(
     repository: LedgerRepository,
     openAdd: Boolean = false,
     onAddOpened: () -> Unit = {},
+    openAiRecord: Boolean = false,
+    onAiRecordOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val vm: LedgerViewModel = viewModel(factory = LedgerViewModelFactory(repository))
@@ -101,6 +100,11 @@ fun LedgerApp(
         if (openAdd) {
             navController.navigate("add")
             onAddOpened()
+        }
+    }
+    LaunchedEffect(openAiRecord) {
+        if (openAiRecord) {
+            navController.goTab("home")
         }
     }
 
@@ -160,12 +164,15 @@ fun LedgerApp(
                     state = vm.homeState,
                     onPrevMonth = { vm.shiftMonth(-1) },
                     onNextMonth = { vm.shiftMonth(1) },
+                    onJumpCurrentMonth = vm::jumpToCurrentMonth,
                     onOpenRecord = { id -> navController.navigate("add?recordId=$id") },
                     onDelete = vm::deleteRecord,
                     onSearch = { navController.navigate("search") },
                     onSetBudget = vm::setMonthlyBudget,
                     onCategories = { navController.navigate("categories") },
                     onAccounts = { navController.navigate("accounts") },
+                    openAiOnLaunch = openAiRecord,
+                    onAiLaunched = onAiRecordOpened,
                     viewModel = vm,
                 )
             }
@@ -196,6 +203,7 @@ fun LedgerApp(
                     onOpenRecord = { id -> navController.navigate("add?recordId=$id") },
                     onSelectCategory = vm::setStatsCategory,
                     onSetCategoryBudget = vm::setCategoryBudget,
+                    onDelete = vm::deleteRecord,
                     viewModel = vm,
                 )
             }
@@ -204,7 +212,14 @@ fun LedgerApp(
                     onCategories = { navController.navigate("categories") },
                     onTimeRules = { navController.navigate("timeRules") },
                     onAccounts = { navController.navigate("accounts") },
+                    onRecurring = { navController.navigate("recurring") },
                     viewModel = vm,
+                )
+            }
+            composable("recurring") {
+                RecurringScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("timeRules") {
@@ -300,6 +315,7 @@ private fun LedgerBottomBar(
                 .background(CardWhite)
                 .navigationBarsPadding(),
         ) {
+            IosHairline()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -312,7 +328,6 @@ private fun LedgerBottomBar(
                     NavTab(
                         "明细",
                         Icons.AutoMirrored.Outlined.ListAlt,
-                        Icons.AutoMirrored.Filled.ListAlt,
                         route == "home",
                         Modifier.weight(1f),
                         onHome,
@@ -320,7 +335,6 @@ private fun LedgerBottomBar(
                     NavTab(
                         "日历",
                         Icons.Outlined.CalendarMonth,
-                        Icons.Filled.CalendarMonth,
                         route == "calendar",
                         Modifier.weight(1f),
                         onCalendar,
@@ -329,7 +343,6 @@ private fun LedgerBottomBar(
                     NavTab(
                         "图表",
                         Icons.Outlined.BarChart,
-                        Icons.Filled.BarChart,
                         route == "stats",
                         Modifier.weight(1f),
                         onStats,
@@ -337,7 +350,6 @@ private fun LedgerBottomBar(
                     NavTab(
                         "我的",
                         Icons.Outlined.Person,
-                        Icons.Filled.Person,
                         route == "mine",
                         Modifier.weight(1f),
                         onMine,
@@ -348,21 +360,20 @@ private fun LedgerBottomBar(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-20).dp),
+                .offset(y = (-6).dp)
+                .clickable(onClick = onAdd),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .shadow(8.dp, CircleShape)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(SharkGreen)
-                    .clickable(onClick = onAdd),
+                    .background(SharkGreen),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "记账", tint = OnGreen, modifier = Modifier.size(30.dp))
+                Icon(Icons.Outlined.Add, contentDescription = "记账", tint = OnGreen, modifier = Modifier.size(26.dp))
             }
-            Text("记账", fontSize = 10.sp, color = MuteGray)
+            Text("记账", fontSize = 11.sp, color = MuteGray)
         }
     }
 }
@@ -370,8 +381,7 @@ private fun LedgerBottomBar(
 @Composable
 private fun NavTab(
     label: String,
-    outlined: ImageVector,
-    filled: ImageVector,
+    icon: ImageVector,
     selected: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -380,16 +390,16 @@ private fun NavTab(
     Column(
         modifier = modifier
             .clickable(onClick = onClick)
-            .padding(top = 7.dp, bottom = 6.dp),
+            .padding(top = 6.dp, bottom = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            if (selected) filled else outlined,
+            icon,
             contentDescription = label,
             tint = color,
             modifier = Modifier.size(24.dp),
         )
-        Text(label, fontSize = 10.sp, color = color)
+        Text(label, fontSize = 11.sp, color = color)
     }
 }

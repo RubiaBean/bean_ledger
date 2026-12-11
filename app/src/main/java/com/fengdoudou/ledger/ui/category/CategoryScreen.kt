@@ -5,73 +5,63 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fengdoudou.ledger.data.CategoryEntity
 import com.fengdoudou.ledger.data.RecordType
 import com.fengdoudou.ledger.ui.LedgerViewModel
-import com.fengdoudou.ledger.ui.theme.CardWhite
 import com.fengdoudou.ledger.ui.theme.CategoryGlyph
 import com.fengdoudou.ledger.ui.theme.CategoryIcons
 import com.fengdoudou.ledger.ui.theme.ExpenseRed
 import com.fengdoudou.ledger.ui.theme.Ink
+import com.fengdoudou.ledger.ui.theme.IosConfirmDialog
+import com.fengdoudou.ledger.ui.theme.IosFilledTextField
 import com.fengdoudou.ledger.ui.theme.IosGreen
 import com.fengdoudou.ledger.ui.theme.IosGreenSoft
 import com.fengdoudou.ledger.ui.theme.IosGroupedCard
+import com.fengdoudou.ledger.ui.theme.IosNavBar
 import com.fengdoudou.ledger.ui.theme.IosRowDivider
 import com.fengdoudou.ledger.ui.theme.IosSegmentedControl
 import com.fengdoudou.ledger.ui.theme.MuteGray
-import com.fengdoudou.ledger.ui.theme.OnGreen
 import com.fengdoudou.ledger.ui.theme.SoftBg
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryScreen(
     viewModel: LedgerViewModel,
@@ -79,7 +69,7 @@ fun CategoryScreen(
 ) {
     val expense by viewModel.expenseCategories.collectAsStateWithLifecycle()
     val income by viewModel.incomeCategories.collectAsStateWithLifecycle()
-    var type by remember { mutableStateOf(RecordType.EXPENSE) }
+    var type by rememberSaveable { mutableStateOf(RecordType.EXPENSE) }
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<CategoryEntity?>(null) }
@@ -96,35 +86,22 @@ fun CategoryScreen(
         }
     }
 
-    Scaffold(
-        containerColor = SoftBg,
-        topBar = {
-            TopAppBar(
-                title = { Text("分类", fontWeight = FontWeight.SemiBold, fontSize = 17.sp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = OnGreen)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { creating = true }) {
-                        Icon(Icons.Outlined.Add, "新增", tint = OnGreen)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = com.fengdoudou.ledger.ui.theme.SharkGreen,
-                    titleContentColor = OnGreen,
-                    navigationIconContentColor = OnGreen,
-                    actionIconContentColor = OnGreen,
-                ),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SoftBg)
+            .navigationBarsPadding(),
+    ) {
+        IosNavBar(
+            title = "分类",
+            onBack = onBack,
+            trailing = {
+                IconButton(onClick = { creating = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Add, "新增", tint = IosGreen)
+                }
+            },
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
             IosSegmentedControl(
                 options = listOf("支出", "收入"),
                 selectedIndex = if (type == RecordType.EXPENSE) 0 else 1,
@@ -133,13 +110,13 @@ fun CategoryScreen(
                     selectedId = null
                     type = if (it == 0) RecordType.EXPENSE else RecordType.INCOME
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
             Text(
                 "按住左侧横条拖动排序",
                 color = MuteGray,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 6.dp),
             )
             IosGroupedCard(
                 Modifier
@@ -149,16 +126,17 @@ fun CategoryScreen(
             ) {
                 val density = LocalDensity.current
                 val rowPx = with(density) { 56.dp.toPx() }
-                LazyColumn {
+                LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
                     items(ordered, key = { it.id }) { cat ->
-                        if (ordered.firstOrNull()?.id != cat.id) IosRowDivider()
+                        if (ordered.firstOrNull()?.id != cat.id) IosRowDivider(startInset = 88.dp)
                         val selected = cat.id == selectedId
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 52.dp)
                                 .background(if (selected) IosGreenSoft else Color.Transparent)
                                 .clickable { selectedId = if (selectedId == cat.id) null else cat.id }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -166,7 +144,7 @@ fun CategoryScreen(
                                 contentDescription = "拖动排序",
                                 tint = if (selected) IosGreen else MuteGray,
                                 modifier = Modifier
-                                    .padding(end = 4.dp)
+                                    .padding(horizontal = 8.dp)
                                     .pointerInput(cat.id) {
                                         var acc = 0f
                                         var from = -1
@@ -208,18 +186,19 @@ fun CategoryScreen(
                                         )
                                     },
                             )
-                            CategoryGlyph(cat, size = 32.dp, selected = selected, modifier = Modifier.padding(start = 4.dp))
+                            CategoryGlyph(cat, size = 32.dp, selected = selected)
                             Text(
                                 cat.name,
-                                modifier = Modifier.padding(start = 10.dp).weight(1f),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
+                                modifier = Modifier
+                                    .padding(start = 10.dp)
+                                    .weight(1f),
+                                fontSize = 17.sp,
                                 color = Ink,
                             )
-                            IconButton(onClick = { editing = cat }) {
+                            IconButton(onClick = { editing = cat }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Outlined.Edit, "编辑", tint = IosGreen)
                             }
-                            IconButton(onClick = { deleting = cat }) {
+                            IconButton(onClick = { deleting = cat }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Outlined.Delete, "删除", tint = ExpenseRed)
                             }
                         }
@@ -254,19 +233,18 @@ fun CategoryScreen(
         )
     }
     deleting?.let { cat ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("删除分类？") },
-            text = { Text("将删除「${cat.name}」。已有账单的分类不能删。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteCategory(cat.id) { error ->
-                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-                    }
-                    deleting = null
-                }) { Text("删除", color = ExpenseRed) }
+        IosConfirmDialog(
+            title = "删除分类？",
+            message = "将删除「${cat.name}」。已有账单或周期规则的分类不能删。",
+            confirmLabel = "删除",
+            destructive = true,
+            onDismiss = { deleting = null },
+            onConfirm = {
+                viewModel.deleteCategory(cat.id) { error ->
+                    if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                }
+                deleting = null
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消", color = IosGreen) } },
         )
     }
 }
@@ -281,22 +259,24 @@ private fun CategoryEditorDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var emoji by remember { mutableStateOf(initialEmoji) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = CardWhite,
-        title = { Text(title, fontWeight = FontWeight.SemiBold) },
-        text = {
+    val context = LocalContext.current
+    IosConfirmDialog(
+        title = title,
+        confirmLabel = "保存",
+        onDismiss = onDismiss,
+        onConfirm = {
+            if (name.isBlank()) {
+                Toast.makeText(context, "请输入分类名称", Toast.LENGTH_SHORT).show()
+            } else {
+                onConfirm(name, emoji.ifBlank { "more" })
+            }
+        },
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                IosFilledTextField(
                     value = name,
                     onValueChange = { name = it.take(8) },
-                    label = { Text("名称") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IosGreen,
-                        focusedLabelColor = IosGreen,
-                        cursorColor = IosGreen,
-                    ),
-                    shape = RoundedCornerShape(10.dp),
+                    placeholder = "分类名称（最多 8 字）",
                 )
                 Text("选择图标", color = MuteGray, fontSize = 13.sp)
                 LazyVerticalGrid(
@@ -318,11 +298,5 @@ private fun CategoryEditorDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                if (name.isNotBlank()) onConfirm(name, emoji.ifBlank { "more" })
-            }) { Text("保存", color = IosGreen, fontWeight = FontWeight.SemiBold) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = IosGreen) } },
     )
 }

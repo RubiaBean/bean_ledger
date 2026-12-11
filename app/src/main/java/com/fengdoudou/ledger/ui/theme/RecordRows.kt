@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +64,7 @@ fun LedgerRecordRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .combinedClickable(
                     onClick = { onOpen(item.record.id) },
                     onLongClick = { onLongPress(item) },
@@ -73,7 +76,7 @@ fun LedgerRecordRow(
             Column(Modifier.padding(start = ListIconGap).weight(1f)) {
                 Text(
                     item.displayTitle(),
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     color = Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -95,10 +98,17 @@ fun LedgerRecordRow(
                 item.record.type == RecordType.INCOME -> "+"
                 else -> ""
             }
+            val amountColor = when {
+                masked -> Ink
+                item.record.type == RecordType.INCOME -> IncomeGreen
+                item.record.type == RecordType.TRANSFER -> MuteGray
+                else -> Ink
+            }
             Text(
                 "$sign${item.record.amountCents.toDisplayYuan()}",
-                color = Ink,
-                fontSize = 15.sp,
+                color = amountColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
             )
         }
         if (showDivider) {
@@ -109,6 +119,7 @@ fun LedgerRecordRow(
 
 private fun recordSubtitle(item: RecordWithCategory): String? {
     val parts = buildList {
+        if (item.record.type != RecordType.TRANSFER) add(item.account.name)
         if (item.record.coffeeNo.isNotBlank()) add("编号 ${item.record.coffeeNo}")
         if (item.record.note.isNotBlank()) add(item.record.note)
         if (item.record.photoPath.isNotBlank()) add("有照片")

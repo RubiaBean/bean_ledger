@@ -25,7 +25,7 @@ object ReminderNotifier {
     fun show(context: Context, line: ReminderLine = ReminderCopy.forToday()) {
         ensureChannel(context)
         val open = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_ADD, true)
         }
         val pending = PendingIntent.getActivity(
@@ -35,7 +35,7 @@ object ReminderNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_ledger)
             .setLargeIcon(notificationAvatar(context))
             .setContentTitle(line.title)
             .setContentText(line.body)
@@ -44,7 +44,7 @@ object ReminderNotifier {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setColor(ContextCompat.getColor(context, android.R.color.holo_green_light))
+            .setColor(ContextCompat.getColor(context, R.color.notif_accent))
             .build()
         runCatching {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
@@ -91,7 +91,9 @@ object ReminderNotifier {
         val sy = (src.height - crop) / 2
         val top = (height - width) / 2
         val canvas = Canvas(out)
-        canvas.drawColor(src.getPixel(4, 4))
+        if (src.width > 4 && src.height > 4) {
+            canvas.drawColor(src.getPixel(4, 4))
+        }
         canvas.drawBitmap(
             src,
             Rect(sx, sy, sx + crop, sy + crop),

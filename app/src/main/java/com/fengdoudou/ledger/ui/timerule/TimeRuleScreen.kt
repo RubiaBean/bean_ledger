@@ -1,6 +1,5 @@
 package com.fengdoudou.ledger.ui.timerule
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,24 +10,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,15 +47,18 @@ import com.fengdoudou.ledger.ui.theme.CardWhite
 import com.fengdoudou.ledger.ui.theme.CategoryGlyph
 import com.fengdoudou.ledger.ui.theme.ExpenseRed
 import com.fengdoudou.ledger.ui.theme.Ink
+import com.fengdoudou.ledger.ui.theme.IosGreen
+import com.fengdoudou.ledger.ui.theme.IosGreenSoft
 import com.fengdoudou.ledger.ui.theme.IosGroupedCard
+import com.fengdoudou.ledger.ui.theme.IosNavBar
 import com.fengdoudou.ledger.ui.theme.IosRowDivider
+import com.fengdoudou.ledger.ui.theme.IosTimePickerDialog
+import com.fengdoudou.ledger.ui.theme.LineGray
 import com.fengdoudou.ledger.ui.theme.MuteGray
-import com.fengdoudou.ledger.ui.theme.OnGreen
 import com.fengdoudou.ledger.ui.theme.SharkGreen
 import com.fengdoudou.ledger.ui.theme.SharkGreenDark
 import com.fengdoudou.ledger.ui.theme.SoftBg
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeRuleScreen(
     viewModel: LedgerViewModel,
@@ -66,50 +68,45 @@ fun TimeRuleScreen(
     val categories by viewModel.expenseCategories.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<TimeCategoryRule?>(null) }
     var pickingCategory by remember { mutableStateOf(false) }
+    var pickingStartTime by remember { mutableStateOf(false) }
+    var pickingEndTime by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = SoftBg,
-        topBar = {
-            TopAppBar(
-                title = { Text("按时默认分类", fontWeight = FontWeight.SemiBold, fontSize = 17.sp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = OnGreen)
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            val first = categories.firstOrNull()
-                            editing = TimeCategoryRule(
-                                startMinutes = 8 * 60,
-                                endMinutes = 9 * 60,
-                                categoryId = first?.id ?: 0L,
-                                categoryName = first?.name.orEmpty(),
-                            )
-                        },
-                    ) {
-                        Icon(Icons.Outlined.Add, "新增", tint = OnGreen)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SharkGreen,
-                    titleContentColor = OnGreen,
-                    navigationIconContentColor = OnGreen,
-                    actionIconContentColor = OnGreen,
-                ),
-            )
-        },
-    ) { padding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SoftBg)
+            .navigationBarsPadding(),
+    ) {
+        IosNavBar(
+            title = "按时默认分类",
+            onBack = onBack,
+            trailing = {
+                IconButton(
+                    onClick = {
+                        val first = categories.firstOrNull()
+                        editing = TimeCategoryRule(
+                            startMinutes = 8 * 60,
+                            endMinutes = 9 * 60,
+                            categoryId = first?.id ?: 0L,
+                            categoryName = first?.name.orEmpty(),
+                        )
+                    },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, "新增", tint = IosGreen)
+                }
+            },
+        )
         Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
         ) {
             IosGroupedCard(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 52.dp)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -120,6 +117,7 @@ fun TimeRuleScreen(
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = CardWhite,
                             checkedTrackColor = SharkGreen,
+                            uncheckedTrackColor = LineGray,
                         ),
                     )
                 }
@@ -130,7 +128,7 @@ fun TimeRuleScreen(
                 fontSize = 13.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
-            IosGroupedCard(Modifier.padding(horizontal = 16.dp)) {
+            IosGroupedCard(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 if (state.rules.isEmpty()) {
                     Text(
                         "还没有时段，点右上角 + 添加",
@@ -159,7 +157,8 @@ fun TimeRuleScreen(
                 editing = null
                 pickingCategory = false
             },
-            title = { Text("时段规则", fontWeight = FontWeight.SemiBold) },
+            containerColor = CardWhite,
+            title = { Text("时段规则", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Ink) },
             text = {
                 if (pickingCategory) {
                     CategoryPicker(
@@ -174,7 +173,8 @@ fun TimeRuleScreen(
                     RuleEditor(
                         rule = draft,
                         category = draft.resolve(categories),
-                        onChange = { editing = it },
+                        onPickStart = { pickingStartTime = true },
+                        onPickEnd = { pickingEndTime = true },
                         onPickCategory = { pickingCategory = true },
                     )
                 }
@@ -217,6 +217,32 @@ fun TimeRuleScreen(
             },
         )
     }
+
+    if (pickingStartTime && draft != null) {
+        IosTimePickerDialog(
+            initialHour = draft.startMinutes / 60,
+            initialMinute = draft.startMinutes % 60,
+            title = "开始时间",
+            onDismiss = { pickingStartTime = false },
+            onConfirm = { h, m ->
+                editing = draft.copy(startMinutes = h * 60 + m)
+                pickingStartTime = false
+            },
+        )
+    }
+
+    if (pickingEndTime && draft != null) {
+        IosTimePickerDialog(
+            initialHour = draft.endMinutes / 60,
+            initialMinute = draft.endMinutes % 60,
+            title = "结束时间",
+            onDismiss = { pickingEndTime = false },
+            onConfirm = { h, m ->
+                editing = draft.copy(endMinutes = h * 60 + m)
+                pickingEndTime = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -228,8 +254,9 @@ private fun RuleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(rule.label(), fontSize = 16.sp, color = Ink, modifier = Modifier.weight(1f))
@@ -242,28 +269,21 @@ private fun RuleRow(
 private fun RuleEditor(
     rule: TimeCategoryRule,
     category: CategoryEntity?,
-    onChange: (TimeCategoryRule) -> Unit,
+    onPickStart: () -> Unit,
+    onPickEnd: () -> Unit,
     onPickCategory: () -> Unit,
 ) {
-    val context = LocalContext.current
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TimeChip("开始", rule.startMinutes) { minutes ->
-                TimePickerDialog(context, { _, h, m ->
-                    onChange(rule.copy(startMinutes = h * 60 + m))
-                }, minutes / 60, minutes % 60, true).show()
-            }
-            Text("～", modifier = Modifier.padding(horizontal = 8.dp), color = Ink)
-            TimeChip("结束", rule.endMinutes) { minutes ->
-                TimePickerDialog(context, { _, h, m ->
-                    onChange(rule.copy(endMinutes = h * 60 + m))
-                }, minutes / 60, minutes % 60, true).show()
-            }
+            TimeChip("开始", rule.startMinutes, onClick = onPickStart)
+            Text("～", modifier = Modifier.padding(horizontal = 12.dp), color = Ink)
+            TimeChip("结束", rule.endMinutes, onClick = onPickEnd)
         }
         Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clickable(onClick = onPickCategory)
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -284,11 +304,11 @@ private fun RuleEditor(
 }
 
 @Composable
-private fun TimeChip(label: String, minutes: Int, onClick: (Int) -> Unit) {
+private fun TimeChip(label: String, minutes: Int, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clickable { onClick(minutes) }
-            .padding(vertical = 4.dp, horizontal = 2.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 4.dp),
     ) {
         Text(label, fontSize = 12.sp, color = MuteGray)
         Text(TimeCategoryRule.formatMinutes(minutes), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -311,8 +331,9 @@ private fun CategoryPicker(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onPick(cat) }
-                    .background(if (cat.id == selectedId) SharkGreen.copy(alpha = 0.18f) else CardWhite)
+                    .background(if (cat.id == selectedId) IosGreenSoft else CardWhite)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

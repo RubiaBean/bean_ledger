@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">绿豆小账本</string>
+    <string name="shortcut_add_short">记一笔</string>
+    <string name="shortcut_add_long">快速记一笔</string>
+    <string name="shortcut_ai_short">话语记账</string>
+    <string name="shortcut_ai_long">AI 话语记账</string>
 </resources>

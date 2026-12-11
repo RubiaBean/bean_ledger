@@ -8,11 +8,14 @@ import com.fengdoudou.ledger.data.AppearanceMode
 import com.fengdoudou.ledger.data.CategoryBudgetAlert
 import com.fengdoudou.ledger.data.CategoryEntity
 import com.fengdoudou.ledger.data.CategoryTotal
+import com.fengdoudou.ledger.data.ChartBucket
 import com.fengdoudou.ledger.data.DayGroup
 import com.fengdoudou.ledger.data.LedgerRepository
 import com.fengdoudou.ledger.data.LedgerSkin
 import com.fengdoudou.ledger.data.RecordType
 import com.fengdoudou.ledger.data.RecordWithCategory
+import com.fengdoudou.ledger.data.RecurringEntity
+import com.fengdoudou.ledger.data.RecurringWithRefs
 import com.fengdoudou.ledger.data.TimeCategoryRule
 import com.fengdoudou.ledger.data.WeekdayTotal
 import com.fengdoudou.ledger.data.YearReport
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 enum class StatsPeriod { WEEK, MONTH, YEAR }
 
@@ -71,9 +75,10 @@ data class StatsUiState(
     val title: String = "",
     val totalCents: Long = 0,
     val avgCents: Long = 0,
+    val avgLabel: String = "日均",
     val prevTotalCents: Long = 0,
     val prevLabel: String = "上月",
-    val buckets: List<Pair<String, Long>> = emptyList(),
+    val buckets: List<ChartBucket> = emptyList(),
     val ranking: List<CategoryTotal> = emptyList(),
     val weekdays: List<WeekdayTotal> = emptyList(),
     val yearReport: YearReport? = null,
@@ -81,6 +86,26 @@ data class StatsUiState(
     val drillTitle: String = "",
     val drillRecords: List<RecordWithCategory> = emptyList(),
 )
+
+object StatsCalculator {
+    fun averageDivisor(
+        period: StatsPeriod,
+        start: LocalDate,
+        endExclusive: LocalDate,
+        totalUnits: Int,
+        today: LocalDate = LocalDate.now(),
+    ): Int {
+        val safeUnits = totalUnits.coerceAtLeast(1)
+        if (!today.isBefore(start) && today.isBefore(endExclusive)) {
+            return when (period) {
+                StatsPeriod.WEEK, StatsPeriod.MONTH ->
+                    (ChronoUnit.DAYS.between(start, today).toInt() + 1).coerceIn(1, safeUnits)
+                StatsPeriod.YEAR -> today.monthValue.coerceIn(1, safeUnits)
+            }
+        }
+        return safeUnits
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
@@ -172,6 +197,12 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
     val bookkeepingDays: StateFlow<Int> = repository.observeBookkeepingDays()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    val totalRecordCount: StateFlow<Int> = repository.observeTotalRecordCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val recurringRules: StateFlow<List<RecurringWithRefs>> = repository.observeRecurring()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val accountBalances: StateFlow<List<AccountBalance>> = repository.observeBalances()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -238,6 +269,11 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     fun shiftMonth(delta: Long) {
         month.value = month.value.plusMonths(delta)
+        selectedDay.value = null
+    }
+
+    fun jumpToCurrentMonth() {
+        month.value = YearMonth.now()
         selectedDay.value = null
     }
 
@@ -389,27 +425,24 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
                 else balances.firstOrNull()?.account?.id ?: 1L
             }
             val now = System.currentTimeMillis()
-
-            records.forEach { item ->
+            val inputs = records.mapNotNull { item ->
                 val matchedCat = allCats.firstOrNull {
                     it.type == item.type && (it.name == item.suggestedCategory || item.suggestedCategory.contains(it.name) || it.name.contains(item.suggestedCategory))
                 } ?: allCats.firstOrNull { it.type == item.type } ?: allCats.firstOrNull()
 
-                if (matchedCat != null) {
-                    repository.saveRecord(
-                        id = null,
+                matchedCat?.let { cat ->
+                    LedgerRepository.BatchRecordInput(
                         amountCents = item.amountCents,
                         type = item.type,
-                        categoryId = matchedCat.id,
-                        note = item.note,
-                        happenedAt = item.happenedAt ?: now,
+                        categoryId = cat.id,
                         accountId = defaultAccount,
                         toAccountId = null,
-                        photoPath = "",
-                        coffeeNo = "",
+                        note = item.note,
+                        happenedAt = item.happenedAt ?: now,
                     )
                 }
             }
+            repository.batchSaveRecords(inputs)
             onDone()
         }
     }
@@ -489,6 +522,37 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     suspend fun loadRecord(id: Long): RecordWithCategory? = repository.getRecord(id)
 
+    suspend fun frequentNotesForCategory(categoryId: Long): List<String> =
+        repository.frequentNotesForCategory(categoryId)
+
+    fun saveRecurring(entity: RecurringEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveRecurring(entity)
+            repository.generateDueRecurring()
+            onDone()
+        }
+    }
+
+    fun deleteRecurring(id: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteRecurring(id)
+            onDone()
+        }
+    }
+
+    fun setRecurringEnabled(id: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setRecurringEnabled(id, enabled)
+            if (enabled) repository.generateDueRecurring()
+        }
+    }
+
+    fun triggerRecurringNow(id: Long, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            onResult(repository.triggerRecurringNow(id))
+        }
+    }
+
     fun addCategory(name: String, emoji: String, type: RecordType) {
         viewModelScope.launch { repository.addCategory(name, emoji, type) }
     }
@@ -548,7 +612,12 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
                 days.map { day ->
                     val sum = filtered.filter { repository.toLocalDate(it.record.happenedAt) == day }
                         .sumOf { it.record.amountCents }
-                    "${day.dayOfMonth}" to sum
+                    ChartBucket(
+                        axisLabel = "${day.dayOfMonth}",
+                        detailLabel = "${day.monthValue}月${day.dayOfMonth}日",
+                        amountCents = sum,
+                        date = day,
+                    )
                 }
             }
             StatsPeriod.YEAR -> {
@@ -557,7 +626,12 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
                         val d = repository.toLocalDate(it.record.happenedAt)
                         d.monthValue == monthNum
                     }.sumOf { it.record.amountCents }
-                    "${monthNum}月" to sum
+                    ChartBucket(
+                        axisLabel = "$monthNum",
+                        detailLabel = "${start.year}年${monthNum}月",
+                        amountCents = sum,
+                        date = null,
+                    )
                 }
             }
         }
@@ -568,11 +642,12 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
                     category = items.first().category,
                     amountCents = amount,
                     percent = if (total == 0L) 0f else amount.toFloat() / total,
-                    budgetCents = query.budgets[items.first().category.id] ?: 0L,
+                    budgetCents = if (period == StatsPeriod.MONTH) (query.budgets[items.first().category.id] ?: 0L) else 0L,
                 )
             }
             .sortedByDescending { it.amountCents }
-        val units = buckets.size.coerceAtLeast(1)
+        val units = StatsCalculator.averageDivisor(period, start, end, buckets.size)
+        val avgLabel = if (period == StatsPeriod.YEAR) "月均" else "日均"
         val title = when (period) {
             StatsPeriod.WEEK -> "${start.monthValue}月${start.dayOfMonth}日 - ${end.minusDays(1).monthValue}月${end.minusDays(1).dayOfMonth}日"
             StatsPeriod.MONTH -> "${start.year}年${start.monthValue}月"
@@ -622,6 +697,7 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
             title = title,
             totalCents = total,
             avgCents = total / units,
+            avgLabel = avgLabel,
             prevTotalCents = prevTotal,
             prevLabel = prevLabel,
             buckets = buckets,

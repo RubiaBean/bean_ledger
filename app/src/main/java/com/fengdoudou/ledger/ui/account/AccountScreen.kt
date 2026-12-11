@@ -7,31 +7,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,22 +46,20 @@ import com.fengdoudou.ledger.data.AccountEntity
 import com.fengdoudou.ledger.ui.LedgerViewModel
 import com.fengdoudou.ledger.ui.theme.AccountGlyph
 import com.fengdoudou.ledger.ui.theme.AccountIcons
-import com.fengdoudou.ledger.ui.theme.CardWhite
 import com.fengdoudou.ledger.ui.theme.ExpenseRed
 import com.fengdoudou.ledger.ui.theme.Ink
+import com.fengdoudou.ledger.ui.theme.IosConfirmDialog
 import com.fengdoudou.ledger.ui.theme.IosFill
+import com.fengdoudou.ledger.ui.theme.IosFilledTextField
 import com.fengdoudou.ledger.ui.theme.IosGreen
 import com.fengdoudou.ledger.ui.theme.IosGroupedCard
+import com.fengdoudou.ledger.ui.theme.IosNavBar
 import com.fengdoudou.ledger.ui.theme.IosRowDivider
-import com.fengdoudou.ledger.ui.theme.LineGray
 import com.fengdoudou.ledger.ui.theme.MuteGray
-import com.fengdoudou.ledger.ui.theme.OnGreen
-import com.fengdoudou.ledger.ui.theme.SharkGreen
 import com.fengdoudou.ledger.ui.theme.SoftBg
 import com.fengdoudou.ledger.util.toDisplayYuan
 import com.fengdoudou.ledger.util.yuanToCents
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     viewModel: LedgerViewModel,
@@ -78,53 +72,45 @@ fun AccountScreen(
     var deleting by remember { mutableStateOf<AccountEntity?>(null) }
     val total = balances.sumOf { it.balanceCents }
 
-    Scaffold(
-        containerColor = SoftBg,
-        topBar = {
-            TopAppBar(
-                title = { Text("账户", fontWeight = FontWeight.SemiBold, fontSize = 17.sp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = OnGreen)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { creating = true }) {
-                        Icon(Icons.Outlined.Add, "新增", tint = OnGreen)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SharkGreen,
-                    titleContentColor = OnGreen,
-                    navigationIconContentColor = OnGreen,
-                    actionIconContentColor = OnGreen,
-                ),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SoftBg)
+            .navigationBarsPadding(),
+    ) {
+        IosNavBar(
+            title = "账户",
+            onBack = onBack,
+            trailing = {
+                IconButton(onClick = { creating = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Add, "新增", tint = IosGreen)
+                }
+            },
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
             IosGroupedCard(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 52.dp)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("总资产", color = MuteGray, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("总资产", color = MuteGray, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Text(total.toDisplayYuan(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            IosGroupedCard(Modifier.padding(horizontal = 16.dp)) {
+            IosGroupedCard(
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .weight(1f, fill = false),
+            ) {
                 if (balances.isEmpty()) {
                     Text("还没有账户", color = MuteGray, modifier = Modifier.padding(20.dp))
                 } else {
-                    LazyColumn {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 4.dp)) {
                         itemsIndexed(balances, key = { _, item -> item.account.id }) { index, item ->
-                            if (index > 0) IosRowDivider()
+                            if (index > 0) IosRowDivider(startInset = 64.dp)
                             AccountRow(
                                 item = item,
                                 onClick = { editing = item.account },
@@ -137,8 +123,8 @@ fun AccountScreen(
             Text(
                 "记账时可选账户。转账会从一边转到另一边，不影响总支出。",
                 color = MuteGray,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
             )
         }
     }
@@ -166,19 +152,18 @@ fun AccountScreen(
         )
     }
     deleting?.let { account ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("删除账户？") },
-            text = { Text("有账单的账户不能删。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteAccount(account.id) { error ->
-                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-                        deleting = null
-                    }
-                }) { Text("删除", color = ExpenseRed) }
+        IosConfirmDialog(
+            title = "删除账户？",
+            message = "有账单的账户不能删。",
+            confirmLabel = "删除",
+            destructive = true,
+            onDismiss = { deleting = null },
+            onConfirm = {
+                viewModel.deleteAccount(account.id) { error ->
+                    if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                    deleting = null
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消", color = IosGreen) } },
         )
     }
 }
@@ -192,8 +177,9 @@ private fun AccountRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AccountGlyph(item.account, size = 36.dp)
@@ -203,11 +189,10 @@ private fun AccountRow(
                 .padding(start = 12.dp)
                 .weight(1f),
             color = Ink,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 17.sp,
         )
-        Text(item.balanceCents.toDisplayYuan(), color = Ink, fontSize = 15.sp)
-        IconButton(onClick = onDelete) {
+        Text(item.balanceCents.toDisplayYuan(), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Outlined.Delete, "删除", tint = ExpenseRed, modifier = Modifier.size(18.dp))
         }
     }
@@ -229,22 +214,20 @@ private fun AccountEditorDialog(
             }.orEmpty(),
         )
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = CardWhite,
-        title = { Text(title, fontWeight = FontWeight.SemiBold) },
-        text = {
+    IosConfirmDialog(
+        title = title,
+        confirmLabel = "保存",
+        onDismiss = onDismiss,
+        onConfirm = {
+            val cents = initialText.yuanToCents() ?: 0L
+            onSave(name.trim().ifBlank { "账户" }, icon, cents)
+        },
+        content = {
             Column {
-                OutlinedTextField(
+                IosFilledTextField(
                     value = name,
                     onValueChange = { name = it.take(12) },
-                    label = { Text("账户名") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IosGreen,
-                        focusedLabelColor = IosGreen,
-                        cursorColor = IosGreen,
-                    ),
+                    placeholder = "账户名称",
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("图标", color = MuteGray, fontSize = 13.sp)
@@ -254,39 +237,27 @@ private fun AccountEditorDialog(
                         val selected = spec.key == icon
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .background(IosFill)
                                 .then(
-                                    if (selected) Modifier.border(2.dp, Ink, CircleShape) else Modifier,
+                                    if (selected) Modifier.border(2.dp, IosGreen, CircleShape) else Modifier,
                                 )
                                 .clickable { icon = spec.key },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(spec.icon, spec.title, tint = if (selected) IosGreen else Ink, modifier = Modifier.size(18.dp))
+                            Icon(spec.icon, spec.title, tint = if (selected) IosGreen else Ink, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                IosFilledTextField(
                     value = initialText,
                     onValueChange = { initialText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == '-' }.take(10) },
-                    label = { Text("初始余额（元）") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IosGreen,
-                        focusedLabelColor = IosGreen,
-                        cursorColor = IosGreen,
-                    ),
+                    placeholder = "初始余额（元，默认 0）",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                val cents = initialText.yuanToCents() ?: 0L
-                onSave(name.trim().ifBlank { "账户" }, icon, cents)
-            }) { Text("保存", color = IosGreen, fontWeight = FontWeight.SemiBold) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = IosGreen) } },
     )
 }

@@ -30,6 +30,7 @@ class LedgerApplication : Application() {
                 dao.insertAll(DefaultCategories.all())
             }
             repository.ensureDefaultAccounts()
+            repository.generateDueRecurring()
         }
     }
 }

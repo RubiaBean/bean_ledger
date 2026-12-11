@@ -2,16 +2,18 @@ package com.fengdoudou.ledger.ui.calendar
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,11 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,18 +48,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fengdoudou.ledger.data.RecordWithCategory
 import com.fengdoudou.ledger.ui.HomeUiState
 import com.fengdoudou.ledger.ui.theme.CardWhite
-import com.fengdoudou.ledger.ui.theme.ExpenseRed
+import com.fengdoudou.ledger.ui.theme.IncomeGreen
 import com.fengdoudou.ledger.ui.theme.Ink
+import com.fengdoudou.ledger.ui.theme.IosConfirmDialog
+import com.fengdoudou.ledger.ui.theme.IosGreen
+import com.fengdoudou.ledger.ui.theme.IosHairline
 import com.fengdoudou.ledger.ui.theme.LedgerDayHeader
 import com.fengdoudou.ledger.ui.theme.LedgerRecordRow
+import com.fengdoudou.ledger.ui.theme.LocalHideAmounts
 import com.fengdoudou.ledger.ui.theme.MuteGray
 import com.fengdoudou.ledger.ui.theme.OnGreen
 import com.fengdoudou.ledger.ui.theme.PageBanner
 import com.fengdoudou.ledger.ui.theme.SharkGreen
 import com.fengdoudou.ledger.ui.theme.SoftBg
+import com.fengdoudou.ledger.util.MaskedYuan
+import com.fengdoudou.ledger.util.toCompactDisplayYuan
 import com.fengdoudou.ledger.util.toLocalDate
 import com.fengdoudou.ledger.util.toTitle
-import com.fengdoudou.ledger.util.toDisplayYuan
 import com.fengdoudou.ledger.util.toYuanString
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
@@ -79,17 +84,30 @@ fun CalendarScreen(
     val dayExpense = remember(ui.monthGroups) {
         ui.monthGroups.associate { it.dayStart.toLocalDate() to it.expenseCents }
     }
-    val selected = ui.selectedDay ?: LocalDate.now().takeIf { YearMonth.from(it) == ui.month }
+    val dayIncome = remember(ui.monthGroups) {
+        ui.monthGroups.associate { it.dayStart.toLocalDate() to it.incomeCents }
+    }
+    val selected = ui.selectedDay
+        ?: LocalDate.now().takeIf { YearMonth.from(it) == ui.month }
+        ?: ui.monthGroups.firstOrNull()?.dayStart?.toLocalDate()
+        ?: ui.month.atDay(1)
     val dayGroup = ui.monthGroups.firstOrNull { it.dayStart.toLocalDate() == selected }
     val monthExpanded = remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
-    val calendarScroll = remember {
+    val canCollapse = (dayGroup?.records?.size ?: 0) >= 3
+    val calendarScroll = remember(canCollapse) {
+        var dragAcc = 0f
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < 0 && monthExpanded.value) {
-                    monthExpanded.value = false
+                if (available.y < 0f && monthExpanded.value && canCollapse) {
+                    dragAcc += available.y
+                    if (dragAcc < -48f) {
+                        monthExpanded.value = false
+                        dragAcc = 0f
+                    }
                     return Offset(0f, available.y)
                 }
+                if (available.y > 0f) dragAcc = 0f
                 return Offset.Zero
             }
 
@@ -99,8 +117,9 @@ fun CalendarScreen(
                 source: NestedScrollSource,
             ): Offset {
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-                if (available.y > 0 && !monthExpanded.value && atTop) {
+                if (available.y > 16f && !monthExpanded.value && atTop) {
                     monthExpanded.value = true
+                    dragAcc = 0f
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero
@@ -110,9 +129,14 @@ fun CalendarScreen(
 
     LaunchedEffect(ui.month) {
         monthExpanded.value = true
-        val today = LocalDate.now()
-        if (ui.selectedDay == null && YearMonth.from(today) == ui.month) {
-            onSelectDay(today)
+        if (ui.selectedDay == null) {
+            val today = LocalDate.now()
+            val target = if (YearMonth.from(today) == ui.month) {
+                today
+            } else {
+                ui.monthGroups.firstOrNull()?.dayStart?.toLocalDate() ?: ui.month.atDay(1)
+            }
+            onSelectDay(target)
         }
     }
 
@@ -125,8 +149,8 @@ fun CalendarScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onPrevMonth) {
-                    Icon(Icons.Outlined.ChevronLeft, "上月", tint = Ink)
+                IconButton(onClick = onPrevMonth, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.ChevronLeft, "上月", tint = IosGreen)
                 }
                 Text(
                     ui.month.toTitle(),
@@ -138,27 +162,30 @@ fun CalendarScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = Ink,
                 )
-                IconButton(onClick = onNextMonth) {
-                    Icon(Icons.Outlined.ChevronRight, "下月", tint = Ink)
+                IconButton(onClick = onNextMonth, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.ChevronRight, "下月", tint = IosGreen)
                 }
             }
             MonthGrid(
                 month = ui.month,
                 selected = selected,
                 dayExpense = dayExpense,
+                dayIncome = dayIncome,
                 expanded = monthExpanded.value,
                 onSelect = { day ->
-                    onSelectDay(day)
+                    if (selected != day) onSelectDay(day)
                 },
             )
+            IosHairline()
         }
-        if (selected != null && dayGroup != null) {
+        if (dayGroup != null) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(CardWhite)
                     .nestedScroll(calendarScroll),
                 state = listState,
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 item {
                     LedgerDayHeader(dayGroup)
@@ -181,7 +208,7 @@ fun CalendarScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    if (selected == null) "点选一天查看账单" else "这天还没有记账",
+                    "这天还没有记账",
                     color = MuteGray,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(24.dp),
@@ -191,17 +218,17 @@ fun CalendarScreen(
     }
 
     pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这笔账？") },
-            text = { Text("${item.category.name}  ¥${item.record.amountCents.toDisplayYuan()}") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(item.record.id)
-                    pendingDelete = null
-                }) { Text("删除", color = ExpenseRed) }
+        val masked = LocalHideAmounts.current
+        IosConfirmDialog(
+            title = "删除这笔账？",
+            message = "${item.category.name}  ${if (masked) MaskedYuan else "¥${item.record.amountCents.toYuanString()}"}",
+            confirmLabel = "删除",
+            destructive = true,
+            onDismiss = { pendingDelete = null },
+            onConfirm = {
+                onDelete(item.record.id)
+                pendingDelete = null
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
     }
 }
@@ -211,6 +238,7 @@ private fun MonthGrid(
     month: YearMonth,
     selected: LocalDate?,
     dayExpense: Map<LocalDate, Long>,
+    dayIncome: Map<LocalDate, Long>,
     expanded: Boolean,
     onSelect: (LocalDate) -> Unit,
 ) {
@@ -240,34 +268,70 @@ private fun MonthGrid(
                     if (dayNum in 1..days) {
                         val date = month.atDay(dayNum)
                         val expense = dayExpense[date] ?: 0L
+                        val income = dayIncome[date] ?: 0L
                         val isSelected = selected == date
+                        val isToday = date == today
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { onSelect(date) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) SharkGreen else Color.Transparent),
+                                    .background(if (isSelected) SharkGreen else Color.Transparent)
+                                    .then(
+                                        if (isToday && !isSelected) Modifier.border(1.dp, IosGreen, CircleShape) else Modifier,
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     "$dayNum",
                                     fontSize = 14.sp,
-                                    color = if (isSelected) OnGreen else Ink,
-                                    fontWeight = if (date == today || isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) OnGreen else if (isToday) IosGreen else Ink,
+                                    fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             }
-                            Text(
-                                if (expense > 0) expense.toDisplayYuan() else " ",
-                                fontSize = 9.sp,
-                                color = MuteGray,
-                                maxLines = 1,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 1.dp),
+                            ) {
+                                when {
+                                    expense > 0L -> {
+                                        Text(
+                                            expense.toCompactDisplayYuan(),
+                                            fontSize = 9.sp,
+                                            color = MuteGray,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                        if (income > 0L) {
+                                            Spacer(Modifier.width(2.dp))
+                                            Box(
+                                                Modifier
+                                                    .size(4.dp)
+                                                    .clip(CircleShape)
+                                                    .background(IncomeGreen),
+                                            )
+                                        }
+                                    }
+                                    income > 0L -> {
+                                        Text(
+                                            "+${income.toCompactDisplayYuan()}",
+                                            fontSize = 9.sp,
+                                            color = IncomeGreen,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    else -> {
+                                        Text(" ", fontSize = 9.sp)
+                                    }
+                                }
+                            }
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -277,4 +341,3 @@ private fun MonthGrid(
         }
     }
 }
-
